@@ -1,0 +1,24 @@
+auth:
+  rootUser: minio-root
+  rootPassword: wazowski12344321
+
+persistence:
+  storageClass: standard-rwo
+  size: 16Gi
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 128Mi
+  limits:
+    cpu: 1
+    memory: 2Gi
+
+console:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 512Mi

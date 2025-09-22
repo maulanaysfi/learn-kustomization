@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-postgresql-init-scripts
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: postgres
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: postgresql
+    app.kubernetes.io/version: 17.6.0
+    helm.sh/chart: postgresql-16.7.27
+data:
+  preparation-mlflow-db.sql: |
+    \connect mlflow_db;
+    ALTER DATABASE mlflow_db OWNER TO mlflow;
+    ALTER SCHEMA public OWNER TO mlflow;
+  
+    CREATE DATABASE mlflow_auth OWNER mlflow;
+    \connect mlflow_auth;
+    ALTER SCHEMA public OWNER TO mlflow;

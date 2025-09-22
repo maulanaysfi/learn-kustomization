@@ -1,0 +1,15 @@
+kind: "PersistentVolumeClaim"
+apiVersion: "v1"
+metadata:
+  name: jupyterlab
+  labels:
+    app.kubernetes.io/name: jupyterlab
+    app.kubernetes.io/instance: jupyterlab
+    app.kubernetes.io/version: "1.16.0"
+spec:
+  storageClassName: standard-rwo
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 12Gi

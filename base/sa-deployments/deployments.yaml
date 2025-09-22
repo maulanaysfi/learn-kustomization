@@ -1,0 +1,42 @@
+# https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: distilbert-sa
+  namespace: default
+  labels:
+    app: distilbert-sa
+spec:
+  selector:
+    matchLabels:
+      app: distilbert-sa
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: distilbert-sa
+    spec:
+      containers:
+      - name: model-server
+        image: maulanaysfi/distilbert-sa:latest
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 200Mi
+          limits:
+            cpu: 200m
+            memory: 600Mi
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8000
+          initialDelaySeconds: 5
+          timeoutSeconds: 2
+          successThreshold: 1
+          failureThreshold: 3
+          periodSeconds: 10
+        ports:
+        - containerPort: 8000
+          name: model-api
+      restartPolicy: Always

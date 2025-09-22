@@ -1,0 +1,15 @@
+# https://kubernetes.io/docs/concepts/services-networking/service/
+apiVersion: v1
+kind: Service
+metadata:
+  name: distilbert-sa-svc
+  namespace: default
+spec:
+  selector:
+    app: distilbert-sa
+  type: ClusterIP
+  ports:
+  - name: model-api
+    protocol: TCP
+    port: 80
+    targetPort: 8000

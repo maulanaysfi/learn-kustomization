@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mlflow-tracking-auth-overrides
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: mlflow
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: mlflow
+    app.kubernetes.io/version: 3.3.2
+    helm.sh/chart: mlflow-5.1.17
+data:
+  # Use render-template to substitute with environment variables
+  basic_auth_overrides.ini: |
+    database_uri = {{ MLFLOW_DATABASE_AUTH_URI }}
+    admin_username = {{ MLFLOW_TRACKING_USERNAME }}
+    admin_password = {{ MLFLOW_TRACKING_PASSWORD }}

@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secret.yaml
+  - services.yaml
+  - pdb.yaml
+  - netpol.yaml
+  - serviceaccount.yaml
+  - pvc.yaml
+  - deployments.yaml
+  - deployments-console.yaml
+  - netpol-console.yaml
+  - services-console.yaml
+  - pdb-console.yaml
+  - ingress.yaml

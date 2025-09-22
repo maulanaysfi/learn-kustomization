@@ -1,0 +1,437 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow-tracking
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: mlflow
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: mlflow
+    app.kubernetes.io/version: 3.3.2
+    helm.sh/chart: mlflow-5.1.17
+    app.kubernetes.io/part-of: mlflow
+    app.kubernetes.io/component: tracking
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: mlflow
+      app.kubernetes.io/name: mlflow
+      app.kubernetes.io/part-of: mlflow
+      app.kubernetes.io/component: tracking
+  template:
+    metadata:
+      annotations:
+        checksum/auth: 389398a609907fcd59631a3b3d894dae061e50c092db7ef05507ecc0c5a0f20f
+      labels:
+        app.kubernetes.io/instance: mlflow
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: mlflow
+        app.kubernetes.io/version: 3.3.2
+        helm.sh/chart: mlflow-5.1.17
+        app.kubernetes.io/part-of: mlflow
+        app.kubernetes.io/component: tracking
+    spec:
+      serviceAccountName: mlflow-tracking
+      
+      automountServiceAccountToken: false
+      affinity:
+        podAffinity:
+          
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/instance: mlflow
+                    app.kubernetes.io/name: mlflow
+                    app.kubernetes.io/component: mlflow
+                topologyKey: kubernetes.io/hostname
+              weight: 1
+        nodeAffinity:
+          
+      securityContext:
+        fsGroup: 1001
+        fsGroupChangePolicy: Always
+        supplementalGroups: []
+        sysctls: []
+      initContainers:
+        # Init container for PostgreSQL
+        - name: wait-for-database
+          image: docker.io/bitnami/os-shell:12-debian-12-r51
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - bash
+            - -ec
+            - |
+              #!/bin/bash
+              retry_while() {
+                local -r cmd="${1:?cmd is missing}"
+                local -r retries="${2:-12}"
+                local -r sleep_time="${3:-5}"
+                local return_value=1
+        
+                read -r -a command <<< "$cmd"
+                for ((i = 1 ; i <= retries ; i+=1 )); do
+                    "${command[@]}" && return_value=0 && break
+                    sleep "$sleep_time"
+                done
+                return $return_value
+              }
+        
+              check_host() {
+                  local -r host="${1:-?missing host}"
+                  local -r port="${2:-?missing port}"
+                  if wait-for-port --timeout=5 --host=${host} --state=inuse $port ; then
+                     return 0
+                  else
+                     return 1
+                  fi
+              }
+        
+              echo "Checking connection to postgres-postgresql.default.svc.cluster.local:5432"
+              if ! retry_while "check_host postgres-postgresql.default.svc.cluster.local 5432"; then
+                  echo "Connection error"
+                  exit 1
+              fi
+        
+              echo "Connection success"
+              exit 0
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            limits:
+              cpu: 50m
+              memory: 64Mi
+        # Render basic auth configuration
+        - name: get-default-auth-conf
+          image: docker.io/bitnami/mlflow:3.3.2-debian-12-r0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - bash
+            - -ec
+            - |
+              #!/bin/bash
+              cp /bitnami/mlflow-basic-auth/basic_auth.ini /bitnami/rendered-basic-auth/basic_auth.ini
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: rendered-basic-auth
+              mountPath: /bitnami/rendered-basic-auth
+          resources:
+            limits:
+              cpu: 1
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+        - name: render-auth-conf
+          image: docker.io/bitnami/os-shell:12-debian-12-r51
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - bash
+            - -ec
+            - |
+              #!/bin/bash
+              # First render the overrides
+              render-template /bitnami/basic-auth-overrides/*.ini > /tmp/rendered-overrides.ini
+              # Loop through the ini overrides and apply it to the final basic_auth.ini
+              # read the file line by line
+              while IFS='=' read -r key value
+              do
+                # remove leading and trailing spaces from key and value
+                key="$(echo $key | tr -d " ")"
+                value="$(echo $value | tr -d " ")"
+        
+                ini-file set -s mlflow -k "$key" -v "$value" /bitnami/rendered-basic-auth/basic_auth.ini
+              done < "/tmp/rendered-overrides.ini"
+              # Remove temporary files
+              rm /tmp/rendered-overrides.ini
+          env:
+            - name: MLFLOW_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-externaldb
+                  key: "db-password"
+            - name: MLFLOW_DATABASE_AUTH_URI
+              value: "postgresql://mlflow:$(MLFLOW_DATABASE_PASSWORD)@postgres-postgresql.default.svc.cluster.local:5432/mlflow_auth"
+            - name: MLFLOW_TRACKING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-tracking
+                  key: "admin-user"
+            - name: MLFLOW_TRACKING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-tracking
+                  key: "admin-password"
+          envFrom:
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: basic-auth-overrides
+              mountPath: /bitnami/basic-auth-overrides
+            - name: rendered-basic-auth
+              mountPath: /bitnami/rendered-basic-auth
+          resources:
+            limits:
+              cpu: 1
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+        # Perform upgrade of the Auth Database
+        - name: upgrade-db-auth
+          image: docker.io/bitnami/mlflow:3.3.2-debian-12-r0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - python
+          args:
+            - -m
+            - mlflow.server.auth
+            - db
+            - upgrade
+            - --url
+            - postgresql://mlflow:$(MLFLOW_DATABASE_PASSWORD)@postgres-postgresql.default.svc.cluster.local:5432/mlflow_auth
+          env:
+            - name: MLFLOW_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-externaldb
+                  key: "db-password"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            limits:
+              cpu: 1
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+        # Wait for S3 backend to be ready
+        - name: wait-for-s3
+          image: docker.io/bitnami/os-shell:12-debian-12-r51
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - bash
+            - -ec
+            - |
+              #!/bin/bash
+              retry_while() {
+                local -r cmd="${1:?cmd is missing}"
+                local -r retries="${2:-12}"
+                local -r sleep_time="${3:-5}"
+                local return_value=1
+        
+                read -r -a command <<< "$cmd"
+                for ((i = 1 ; i <= retries ; i+=1 )); do
+                    "${command[@]}" && return_value=0 && break
+                    sleep "$sleep_time"
+                done
+                return $return_value
+              }
+        
+              check_host() {
+                  local -r host="${1:-?missing host}"
+                  local -r port="${2:-?missing port}"
+                  if wait-for-port --timeout=5 --host=${host} --state=inuse $port ; then
+                     return 0
+                  else
+                     return 1
+                  fi
+              }
+        
+              echo "Checking connection to minio.default.svc.cluster.local:9000"
+              if ! retry_while "check_host minio.default.svc.cluster.local 9000"; then
+                  echo "Connection error"
+                  exit 1
+              fi
+        
+              echo "Connection success"
+              exit 0
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            limits:
+              cpu: 50m
+              memory: 64Mi
+      containers:
+        - name: mlflow
+          image: docker.io/bitnami/mlflow:3.3.2-debian-12-r0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seLinuxOptions: {}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - mlflow
+          args:
+            - server
+            - --gunicorn-opts='--timeout=120'
+            - --backend-store-uri=postgresql://mlflow:$(MLFLOW_DATABASE_PASSWORD)@postgres-postgresql.default.svc.cluster.local:5432/mlflow_db
+            - --artifacts-destination=s3://mlflow
+            - --serve-artifacts
+            - --host=0.0.0.0
+            - --port=5000
+            - --app-name=basic-auth
+          env:
+            - name: BITNAMI_DEBUG
+              value: "false"
+            - name: MLFLOW_FLASK_SERVER_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-tracking
+                  key: "flask-server-secret-key"
+            - name: MLFLOW_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-externaldb
+                  key: "db-password"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: "MINIO_ACCESS_ID"
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: "MINIO_ACCESS_KEY"
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: "http://minio.default.svc.cluster.local:9000"
+          envFrom:
+          resources:
+            limits:
+              cpu: 1
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          ports:
+            - name: http
+              containerPort: 5000
+          livenessProbe:
+            failureThreshold: 5
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 5
+            exec:
+              command:
+                - pgrep
+                - -f
+                - mlflow.server
+          readinessProbe:
+            failureThreshold: 5
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 5
+            tcpSocket:
+              port: http
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: mlruns
+              mountPath: /app/mlruns
+            - name: mlartifacts
+              mountPath: /app/mlartifacts
+            - name: rendered-basic-auth
+              mountPath: /bitnami/mlflow-basic-auth/basic_auth.ini
+              subPath: basic_auth.ini
+            - name: data
+              mountPath: /bitnami/mlflow
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: mlruns
+          emptyDir: {}
+        - name: mlartifacts
+          emptyDir: {}
+        - name: basic-auth-overrides
+          configMap:
+            name: mlflow-tracking-auth-overrides
+        - name: rendered-basic-auth
+          emptyDir: {}
+        - name: data
+          persistentVolumeClaim:
+            claimName: mlflow-tracking
