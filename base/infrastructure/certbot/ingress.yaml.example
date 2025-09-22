@@ -1,23 +1,23 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: mlflow-tracking-letsencrypt
+  name: name-letsencrypt
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
 spec:
   ingressClassName: nginx
   rules:
-  - host: mlflow.maulanaysfi.my.id
+  - host: subdomain.maulanaysfi.my.id
     http:
       paths:
       - path: /
         pathType: Prefix
         backend:
           service:
-            name: mlflow-tracking
+            name: service-name
             port:
               number: 80
   tls:
   - hosts:
-    - mlflow.maulanaysfi.my.id
-    secretName: mlflow-letsencrypt-tls
+    - subdomain.maulanaysfi.my.id
+    secretName: name-letsencrypt-tls
