@@ -2,12 +2,14 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - ../../base/ingress-nginx
-  - ../../base/certbot
   - ../../base/minio
   - ../../base/postgresql
   - ../../base/mlflow
   - ../../base/torchserve
 
-namePrefix: serve-
+components:
+  - ../../components/managed-tls/minio-console
+  - ../../components/managed-tls/mlflow-tracking
+  - ../../components/managed-tls/torchserve
+
 namespace: default
