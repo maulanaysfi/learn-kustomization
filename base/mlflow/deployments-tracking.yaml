@@ -369,13 +369,13 @@ spec:
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
-                  key: "MINIO_ACCESS_ID"
+                  name: minio
+                  key: "root-user"
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
-                  key: "MINIO_ACCESS_KEY"
+                  name: minio
+                  key: "root-password"
             - name: MLFLOW_S3_ENDPOINT_URL
               value: "http://minio.default.svc.cluster.local:9000"
           envFrom:

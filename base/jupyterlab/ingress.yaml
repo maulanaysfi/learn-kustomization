@@ -6,10 +6,6 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
   ingressClassName: nginx
-  tls:
-  - hosts:
-    - jupyter.maulanaysfi.my.id
-    secretName: gke-tls-secret
   rules:
   - host: jupyter.maulanaysfi.my.id
     http:

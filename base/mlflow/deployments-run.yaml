@@ -147,7 +147,7 @@ spec:
             - name: BITNAMI_DEBUG
               value: "false"
             - name: MLFLOW_TRACKING_URI
-              value: "http://mlflow-tracking:80"
+              value: "http://mlflow-tracking.default.svc.cluster.local:80"
             - name: MLFLOW_TRACKING_USERNAME
               valueFrom:
                 secretKeyRef:
