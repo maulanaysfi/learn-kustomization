@@ -189,3 +189,5 @@ spec:
           requests:
             storage: "8Gi"
         storageClassName: standard-rwo
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Delete
