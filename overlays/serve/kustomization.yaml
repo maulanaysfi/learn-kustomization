@@ -8,6 +8,7 @@ resources:
   - ../../base/torchserve
 
 components:
+  - ../../components/managed-tls/minio
   - ../../components/managed-tls/minio-console
   - ../../components/managed-tls/mlflow-tracking
   - ../../components/managed-tls/torchserve
