@@ -13,3 +13,4 @@ resources:
   - services-console.yaml
   - pdb-console.yaml
   - ingress.yaml
+  - ingress-console.yaml
