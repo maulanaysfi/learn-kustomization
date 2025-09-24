@@ -347,9 +347,12 @@ spec:
           args:
             - server
             - --gunicorn-opts='--timeout=120'
+            - --gunicorn-opts='--limit-request-fields=1000'
+            - --gunicorn-opts='--limit-request-field_size=0'
             - --backend-store-uri=postgresql://mlflow:$(MLFLOW_DATABASE_PASSWORD)@postgres-postgresql.default.svc.cluster.local:5432/mlflow_db
-            - --artifacts-destination=s3://mlflow
-            - --serve-artifacts
+            - --default-artifact-root=s3://mlflow
+#            - --artifacts-destination=s3://mlflow
+#            - --serve-artifacts
             - --host=0.0.0.0
             - --port=5000
             - --app-name=basic-auth
@@ -377,7 +380,7 @@ spec:
                   name: minio
                   key: "root-password"
             - name: MLFLOW_S3_ENDPOINT_URL
-              value: "http://minio.default.svc.cluster.local:9000"
+              value: "https://minio.maulanaysfi.my.id"
           envFrom:
           resources:
             limits:
