@@ -23,7 +23,7 @@ spec:
         - |
           echo -n 'which python: '; which python
           echo -n 'which pip: '; which pip
-          pip install mlflow --no-cache-dir
+          pip install mlflow botocore boto3 --no-cache-dir
           echo '====================================='
           echo '====== Done installing MLflow! ======'
           echo '====================================='
@@ -36,6 +36,7 @@ spec:
           echo '======= Artifacts downloaded! ======='
           echo '====================================='
           echo 'artifacts stored at /home/model-server/model-data'
+          #sleep infinity
         env:
         - name: MLFLOW_TRACKING_URI
           valueFrom:
@@ -52,6 +53,16 @@ spec:
             secretKeyRef:
               name: torch-serve-credentials
               key: mlflow_auth_password
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: minio
+              key: root-user
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio
+              key: root-password
         - name: MLFLOW_REGISTERED_MODEL_NAME
           valueFrom:
             configMapKeyRef:
@@ -62,6 +73,11 @@ spec:
             configMapKeyRef:
               name: torch-serve-cm
               key: mlflow_model_alias
+        - name: MLFLOW_S3_ENDPOINT_URL
+          valueFrom:
+            configMapKeyRef:
+              name: torch-serve-cm
+              key: mlflow_s3_endpoint_url
         volumeMounts:
           - name: model-data
             mountPath: /home/model-server/model-data

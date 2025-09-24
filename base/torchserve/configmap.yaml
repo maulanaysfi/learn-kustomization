@@ -4,5 +4,7 @@ metadata:
   name: torch-serve-cm
   namespace: default
 data:
+  mlflow_s3_endpoint_url: https://minio.maulanaysfi.my.id
   mlflow_model_name: distilbert-sentiment-analysis
-  mlflow_model_alias: champion
+  mlflow_model_alias: challenger
+#  mlflow_model_alias: champion
